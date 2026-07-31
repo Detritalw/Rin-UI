@@ -126,6 +126,8 @@ ComboBox {
         width: root.width
         model: root.model
         currentIndex: root.currentIndex
+        textRole: root.textRole
+        comboBox: root
 
         function handleItemSelected(index) {
             root.currentIndex = index

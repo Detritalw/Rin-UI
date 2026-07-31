@@ -15,6 +15,7 @@ Popup {
     property int maximumHeight: 300  // 最大高度
     property string textRole: ""
     property bool keyboardNavigation: false
+    property var comboBox: null  // 引用宿主 ComboBox，用于安全的模型访问
 
     implicitWidth: 100
     implicitHeight: Math.min(listView.contentHeight + 6, maximumHeight)
@@ -38,7 +39,7 @@ Popup {
             id: scrollBar
             policy: ScrollBar.AsNeeded
         }
-        model: control.popup.visible ? control.delegateModel : null
+        model: contextMenu.visible ? contextMenu.model : null
 
         // 选择器 / Selection //
         delegate: ItemDelegate {
@@ -72,7 +73,22 @@ Popup {
 
                     typography: Typography.Body
                     wrapMode: Text.Wrap
-                    text: model[contextMenu.parent.textRole]
+                    text: {
+                        var role = contextMenu.textRole
+                        // 字符串数组: modelData 是字符串
+                        if (typeof model.modelData === "string") return model.modelData
+                        // 对象数组 / 带角色的模型
+                        if (model.modelData !== undefined && model.modelData !== null && typeof model.modelData === "object") {
+                            var md = model.modelData
+                            if (role !== "" && md[role] !== undefined) return md[role]
+                            if (md.text !== undefined) return md.text
+                            if (md.name !== undefined) return md.name
+                        }
+                        // ListModel/QAIM: Qt 把各角色暴露为 delegate 的直接属性
+                        if (role !== "" && delegate[role] !== undefined) return delegate[role]
+                        if (delegate.text !== undefined) return delegate.text
+                        return ""
+                    }
                 }
 
                 // 选择指示器
