@@ -131,6 +131,9 @@ ComboBox {
 
         function handleItemSelected(index) {
             root.currentIndex = index
+            // 与原生 ComboBox 行为一致：用户从弹窗选中后发射 activated，
+            // 否则 onActivated 中的持久化逻辑不会执行
+            root.activated(index)
             return true
         }
         onItemSelected: (index) => handleItemSelected(index)
