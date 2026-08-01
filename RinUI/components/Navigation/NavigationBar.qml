@@ -312,19 +312,28 @@ Item {
 
     Row {
         id: title
+        // 挂到窗口 TitleBar 的 leading 区；勿用 anchors.left 撑破 childrenRect
+        // （anchors 子项不计入 childrenRect → leading 宽为 0 → macOS 标题被 clip 消失）
+        readonly property bool inTitleBarHost: !!(navigationBar.window
+            && navigationBar.window.titleBarLeadingHost
+            && parent === navigationBar.window.titleBarLeadingHost)
         parent: navigationBar.window && navigationBar.window.titleBarLeadingHost
             ? navigationBar.window.titleBarLeadingHost
             : navigationBar
-        anchors.left: parent.left
-        anchors.leftMargin: navigationBar.macTitleSafeInset
-        anchors.verticalCenter: parent.verticalCenter
+        // 仅在侧栏内自绘时需要避开 traffic lights；TitleBar leading 区已处理 inset
+        x: inTitleBarHost ? 0 : navigationBar.macTitleSafeInset
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         height: titleBarHeight
-        spacing: 16
+        spacing: 12
         visible: navigationBar.titleBarEnabled
         z: 2
+        // 给 TitleBar leadingContent 提供可靠隐式宽度
+        implicitWidth: backBtn.width + spacing + iconLabel.width + spacing + titleLabel.implicitWidth + 8
+        width: implicitWidth
 
         // 返回按钮
         ToolButton {
+            id: backBtn
             flat: true
             anchors.verticalCenter: parent.verticalCenter
             icon.name: "ic_fluent_arrow_left_20_regular"
@@ -352,10 +361,11 @@ Item {
         //标题
         Text {
             id: titleLabel
-            anchors.verticalCenter:  parent.verticalCenter
-
+            anchors.verticalCenter: parent.verticalCenter
             typography: Typography.Caption
-            // text: title
+            // text 由 windowTitle alias 绑定（window.title → "Bloret Launcher"）
+            elide: Text.ElideRight
+            maximumLineCount: 1
         }
     }
 

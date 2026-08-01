@@ -108,6 +108,10 @@ Item {
                 icon: itemData.icon || ""
                 source: itemData.source || ""
                 enableColorOverlay: itemData.enableColorOverlay || false
+                // 通行证头像等：itemData.circular / radius
+                circular: itemData.circular === true
+                radius: itemData.radius !== undefined ? itemData.radius : 0
+                cropToFit: itemData.cropToFit !== undefined ? itemData.cropToFit : true
             }
 
             Text {

@@ -203,9 +203,27 @@ Item {
         Item {
             id: leadingContentItem
             Layout.fillHeight: true
-            Layout.preferredWidth: childrenRect.width
+            // 子项若用 anchors 则 childrenRect 为 0；改用隐式宽度汇总，避免 macOS 标题被裁没
+            Layout.preferredWidth: {
+                var w = 0
+                for (var i = 0; i < children.length; i++) {
+                    var c = children[i]
+                    if (!c || !c.visible) continue
+                    var cw = c.implicitWidth > 0 ? c.implicitWidth : (c.width > 0 ? c.width : 0)
+                    var cx = c.x > 0 ? c.x : 0
+                    w = Math.max(w, cx + cw)
+                }
+                // 原生 mac 交通灯区域：TitleBar 自绘 title 关闭时，leading 需自行让出左边距
+                if (root.useNativeMacControls && !root.titleEnabled && w > 0)
+                    return w + 4
+                return w
+            }
+            Layout.minimumWidth: Layout.preferredWidth
+            Layout.leftMargin: (root.useNativeMacControls && !root.titleEnabled)
+                ? root.macLeadingInset
+                : 0
             visible: children.length > 0
-            clip: true
+            clip: false
         }
 
         Item {

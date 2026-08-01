@@ -8,6 +8,9 @@ import "../../windows"
 
 
 RowLayout {
+    id: navigationView
+    anchors.fill: parent
+
     // 外观 / Appearance //
     property bool appLayerEnabled: true  // 应用层背景
     // 内容卡片圆角：用上层角遮罩裁切（不 layer 文字），与 appLayer.radius 对齐
@@ -29,11 +32,25 @@ RowLayout {
     property bool replaceBackInProgress: false
     property var loadingPages: ({})
     property var itemsToRestoreAfterReload: []
+    // 快速连点侧栏时只保留最后一次目标，避免 callLater 队列堆积卡死
+    property var pendingPushArgs: null
 
     signal pageChanged()  // 页面切换信号
 
-    id: navigationView
-    anchors.fill: parent
+    // pushInProgress 卡死保护：动画/异常路径未复位时强制解锁
+    Timer {
+        id: pushWatchdog
+        interval: 2200
+        repeat: false
+        onTriggered: {
+            if (navigationView.pushInProgress) {
+                console.warn("[NavigationView] pushInProgress stuck >2.2s, force unlock")
+                navigationView.pushInProgress = false
+                navigationView.replaceBackInProgress = false
+                navigationView._flushPendingPush()
+            }
+        }
+    }
 
     Connections {
         target: window
@@ -303,12 +320,20 @@ RowLayout {
         safePush(page, false, true, properties)
     }
 
-    function safePush(page, reload, fromNavigation, properties) {
-        if (pushInProgress) {
-            Qt.callLater(function() { safePush(page, reload, fromNavigation, properties) })
+    function _flushPendingPush() {
+        if (!pendingPushArgs) return
+        var args = pendingPushArgs
+        pendingPushArgs = null
+        // 若目标已是当前页则丢弃
+        var key = normalizeKeyFromPage(args.page)
+        if (!args.reload && navigationBar.currentPage === key)
             return
-        }
+        Qt.callLater(function() {
+            safePush(args.page, args.reload, args.fromNavigation, args.properties)
+        })
+    }
 
+    function safePush(page, reload, fromNavigation, properties) {
         if (!(typeof page === "object" || typeof page === "string" || page instanceof Component)) {
             console.error("Invalid page type:", typeof page)
             return
@@ -318,9 +343,23 @@ RowLayout {
         if (fromNavigation === undefined) fromNavigation = false
         if (properties === undefined) properties = {}
 
+        // 进行中：合并为“最后一次点击”，不再无限 callLater 排队
+        if (pushInProgress) {
+            pendingPushArgs = {
+                page: page,
+                reload: reload,
+                fromNavigation: fromNavigation,
+                properties: properties
+            }
+            if (!pushWatchdog.running)
+                pushWatchdog.start()
+            return
+        }
+
         let pageKey = normalizeKeyFromPage(page)
         if (!fromNavigation) {
             if (navigationBar.currentPage === pageKey && !reload) {
+                pendingPushArgs = null
                 return
             }
             if (loadingPages[pageKey] && !reload) {
@@ -549,6 +588,13 @@ RowLayout {
 
     function setPushInProgress(inProgress) {
         pushInProgress = inProgress
+        if (inProgress) {
+            pushWatchdog.restart()
+        } else {
+            pushWatchdog.stop()
+            // 解锁后消费合并后的最后一次导航请求
+            _flushPendingPush()
+        }
     }
 
     function normalizeKeyFromPage(page) {

@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Window 2.15
 import Qt5Compat.GraphicalEffects
 import "../components"
 import "../themes"
@@ -20,18 +21,30 @@ Item {
     property int size: 16  // 默认尺寸
     property bool enableColorOverlay: false  // 颜色覆盖层(用于 SVG 图标主题色适配)
 
+    // 圆形 / 圆角裁剪（侧边栏通行证头像等）
+    property bool circular: false
+    property real radius: 0
+    // true：裁剪填充；false：等比适应
+    property bool cropToFit: true
+
+    readonly property real effectiveRadius: circular ? (size / 2.0) : radius
+
     // 计算是否是字体图标
     property bool isUnicode: icon.length === 1  // 判断是否为单字符（字体图标通常是单个字符）
     property bool isFontIcon: source === ""  // 判断是否为字体图标
     property bool isSvg: source.toString().toLowerCase().endsWith(".svg")  // 判断是否为 SVG 图标
+    readonly property bool useRoundMask: effectiveRadius > 0 && source !== ""
 
     // 匹配尺寸
     implicitWidth: size
     implicitHeight: size
+    width: size
+    height: size
 
     Text {
         id: text
         anchors.centerIn: parent
+        visible: isFontIcon
 
         // 主题切换动画
         Behavior on color {
@@ -54,8 +67,26 @@ Item {
         width: size
         height: size
         mipmap: true
-        fillMode: Image.PreserveAspectFit  // 适配图片大小
-        visible: !isSvg || !enableColorOverlay  // 启用颜色覆盖时使用 ColorOverlay 显示
+        fillMode: (useRoundMask && cropToFit) ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+        // 圆角遮罩时由 layer 绘制；SVG 着色时由 ColorOverlay 绘制
+        visible: useRoundMask || !isSvg || !enableColorOverlay
+        smooth: true
+
+        // 圆形头像：OpacityMask + HiDPI textureSize（与 Avatar.qml 一致）
+        layer.enabled: useRoundMask
+        layer.smooth: false
+        layer.mipmap: false
+        layer.textureSize: useRoundMask ? Qt.size(
+            Math.max(1, Math.ceil(width * Screen.devicePixelRatio)),
+            Math.max(1, Math.ceil(height * Screen.devicePixelRatio))
+        ) : undefined
+        layer.effect: OpacityMask {
+            maskSource: Rectangle {
+                width: iconImage.width
+                height: iconImage.height
+                radius: root.effectiveRadius
+            }
+        }
     }
 
     // SVG 图标颜色覆盖层,使 SVG 图标适配主题颜色
@@ -63,6 +94,6 @@ Item {
         anchors.fill: iconImage
         source: iconImage
         color: root.color
-        visible: isSvg && enableColorOverlay  // 启用颜色覆盖时生效
+        visible: !useRoundMask && isSvg && enableColorOverlay  // 启用颜色覆盖时生效
     }
 }
