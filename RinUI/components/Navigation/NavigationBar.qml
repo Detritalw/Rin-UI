@@ -327,8 +327,10 @@ Item {
         spacing: 12
         visible: navigationBar.titleBarEnabled
         z: 2
-        // 给 TitleBar leadingContent 提供可靠隐式宽度
-        implicitWidth: backBtn.width + spacing + iconLabel.width + spacing + titleLabel.implicitWidth + 8
+        // 给 TitleBar leadingContent 提供可靠隐式宽度。
+        // 注意：Row 是 Positioner，其 implicitWidth 由子项自动计算、只读，
+        // 对嵌套实例赋值 implicitWidth 会报 "read-only property" 编译错误。
+        // 这里把 width 绑定到自动计算的隐式宽度，行为等价且兼容所有 Qt 版本。
         width: implicitWidth
 
         // 返回按钮
@@ -412,6 +414,17 @@ Item {
         });
     }
 
+    // 顶/底固定区：优先完整展示条目，避免 3～4 个固定项在常规窗口高度下被 20% 上限裁切出滚动条。
+    // 每个 NavigationItem 约 40px + spacing 2；3 项 ≈ 124px，(600-40)*0.2 ≈ 112px 会溢出。
+    // 上限取 max(可用高度 * 35%, 168px)，且不超过可用高度的一半，保证中间区仍可用。
+    function pinnedSectionHeight(contentHeight) {
+        if (contentHeight <= 0)
+            return 0
+        var available = Math.max(0, height - 40)
+        var cap = Math.max(available * 0.35, 168)
+        cap = Math.min(cap, available * 0.5)
+        return Math.min(contentHeight, cap)
+    }
 
     // 置顶导航项（固定在顶部，支持滚动）
     Flickable {
@@ -421,8 +434,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: 38
-        // 置顶区域最大高度：导航栏可用高度的 20%
-        height: getTopItems().length > 0 ? Math.min(topNavigationColumn.implicitHeight, (parent.height - 40) * 0.2) : 0
+        height: getTopItems().length > 0 ? navigationBar.pinnedSectionHeight(topNavigationColumn.implicitHeight) : 0
         contentWidth: parent.width
         contentHeight: topNavigationColumn.implicitHeight
         clip: true
@@ -601,8 +613,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: -2
-        // 底部区域最大高度：导航栏可用高度的 20%
-        height: getBottomItems().length > 0 ? Math.min(bottomNavigationColumn.implicitHeight, (parent.height - 40) * 0.2) : 0
+        height: getBottomItems().length > 0 ? navigationBar.pinnedSectionHeight(bottomNavigationColumn.implicitHeight) : 0
         contentWidth: parent.width
         contentHeight: bottomNavigationColumn.implicitHeight
         clip: true
