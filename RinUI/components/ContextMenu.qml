@@ -76,17 +76,32 @@ Popup {
                     text: {
                         var role = contextMenu.textRole
                         // 字符串数组: modelData 是字符串
-                        if (typeof model.modelData === "string") return model.modelData
-                        // 对象数组 / 带角色的模型
-                        if (model.modelData !== undefined && model.modelData !== null && typeof model.modelData === "object") {
+                        if (typeof model.modelData === "string")
+                            return model.modelData
+                        // 对象数组 (JS array of objects): 走 modelData[role]
+                        if (model.modelData !== undefined && model.modelData !== null
+                                && typeof model.modelData === "object") {
                             var md = model.modelData
-                            if (role !== "" && md[role] !== undefined) return md[role]
-                            if (md.text !== undefined) return md.text
-                            if (md.name !== undefined) return md.name
+                            if (role !== "" && md[role] !== undefined)
+                                return md[role]
+                            if (md.text !== undefined)
+                                return md.text
+                            if (md.name !== undefined)
+                                return md.name
                         }
-                        // ListModel/QAIM: Qt 把各角色暴露为 delegate 的直接属性
-                        if (role !== "" && delegate[role] !== undefined) return delegate[role]
-                        if (delegate.text !== undefined) return delegate.text
+                        // ListModel / QAbstractItemModel: 角色在 model[role] 上
+                        // 注意：不能用 delegate.text —— ItemDelegate 自带空 text 属性，
+                        // 会把 ListModel 的 name 等角色盖成空白（模型选择对话框等）
+                        if (role !== "" && model[role] !== undefined && model[role] !== null)
+                            return model[role]
+                        if (model.modelData !== undefined && model.modelData !== null)
+                            return String(model.modelData)
+                        // 宿主 ComboBox 已知如何解析 display 文本
+                        if (contextMenu.comboBox && index >= 0) {
+                            var t = contextMenu.comboBox.textAt(index)
+                            if (t !== undefined && t !== null && t !== "")
+                                return t
+                        }
                         return ""
                     }
                 }
